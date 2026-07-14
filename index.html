@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FinPulse — Money, in real time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Invented palette: warm ink, warm cream, one voltage spark */
+    --ink:#0b0b0c;
+    --ink-soft:#141416;
+    --cream:#f3efe6;
+    --cream-60:rgba(243,239,230,.60);
+    --cream-35:rgba(243,239,230,.35);
+    --accent:#c9f24c;           /* voltage lime — the spark */
+    --line:rgba(243,239,230,.14);
+
+    --font:'Space Grotesk',sans-serif;
+    --serif:'Instrument Serif',serif;
+
+    --e-expo:cubic-bezier(0.16,1,0.3,1);
+    --e-quart:cubic-bezier(0.25,1,0.5,1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:var(--ink);color:var(--cream);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  body{overflow-x:hidden;font-weight:300;line-height:1.5}
+  ::selection{background:var(--accent);color:var(--ink)}
+  a{color:inherit;text-decoration:none}
+  img{max-width:100%;display:block}
+
+  /* subtle film-grain atmosphere */
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ── Custom cursor ── */
+  .cursor,.cursor-ring{position:fixed;top:0;left:0;z-index:9999;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%)}
+  .cursor{width:7px;height:7px;background:var(--accent);}
+  .cursor-ring{width:38px;height:38px;border:1px solid var(--cream-35);transition:width .3s var(--e-expo),height .3s var(--e-expo),border-color .3s,background .3s}
+  body.hovering .cursor-ring{width:64px;height:64px;border-color:var(--accent);background:rgba(201,242,76,.08)}
+  body.hovering .cursor{opacity:0}
+  @media (pointer:coarse){.cursor,.cursor-ring{display:none}}
+
+  /* ── Nav ── */
+  nav{position:fixed;top:0;left:0;width:100%;z-index:100;display:flex;align-items:center;justify-content:space-between;
+    padding:26px clamp(20px,4vw,56px);mix-blend-mode:difference}
+  nav .wordmark{font-weight:600;letter-spacing:-.02em;font-size:19px;display:flex;align-items:center;gap:9px}
+  nav .wordmark .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+  nav .links{display:flex;gap:34px;font-size:14px;letter-spacing:.01em}
+  nav .links a{position:relative}
+  nav .links a::after{content:"";position:absolute;left:0;bottom:-4px;width:100%;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .5s var(--e-expo)}
+  nav .links a:hover::after{transform:scaleX(1);transform-origin:left}
+  @media(max-width:720px){nav .links{display:none}}
+
+  /* ── Hero ── */
+  .hero{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:0 clamp(20px,4vw,56px) clamp(40px,6vh,80px);position:relative}
+  .hero .glow{position:absolute;top:-10%;right:-5%;width:60vw;height:60vw;max-width:900px;
+    background:radial-gradient(circle,rgba(201,242,76,.14),transparent 62%);filter:blur(20px);pointer-events:none}
+  .eyebrow{display:flex;align-items:center;gap:12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-60);margin-bottom:clamp(20px,4vh,40px)}
+  .eyebrow .bar{width:44px;height:1px;background:var(--accent)}
+  h1{font-weight:500;letter-spacing:-.035em;line-height:.90;font-size:clamp(3.4rem,14vw,15rem);text-wrap:balance}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em;color:var(--accent)}
+  .line-mask{overflow:hidden;display:block}
+  .line-mask>span{display:block;will-change:transform}
+  .hero-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-top:clamp(28px,5vh,52px);flex-wrap:wrap}
+  .hero-foot p{max-width:38ch;font-size:clamp(15px,1.3vw,18px);color:var(--cream-60);line-height:1.6}
+  .scroll-cue{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cream-35)}
+  .scroll-cue .track{width:1px;height:46px;background:var(--line);position:relative;overflow:hidden}
+  .scroll-cue .track::after{content:"";position:absolute;top:-46px;left:0;width:100%;height:46px;background:var(--accent);animation:drop 2.2s var(--e-expo) infinite}
+  @keyframes drop{0%{transform:translateY(0)}60%,100%{transform:translateY(92px)}}
+
+  /* ── Marquee ── */
+  .marquee{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0;overflow:hidden;white-space:nowrap;display:flex}
+  .marquee .row{display:flex;gap:56px;padding-right:56px;animation:scroll-x 26s linear infinite;flex-shrink:0}
+  .marquee span{font-size:clamp(18px,2.4vw,30px);font-weight:400;letter-spacing:-.01em;display:flex;align-items:center;gap:56px}
+  .marquee span::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent);flex-shrink:0}
+  @keyframes scroll-x{to{transform:translateX(-100%)}}
+
+  /* ── Sections ── */
+  section.block{padding:clamp(80px,16vh,200px) clamp(20px,4vw,56px);position:relative}
+  .statement{max-width:1200px;margin:0 auto}
+  .statement .big-num{font-size:clamp(4rem,17vw,17rem);font-weight:500;letter-spacing:-.04em;line-height:.86;color:var(--accent)}
+  .statement .cap{font-size:clamp(1.4rem,3.4vw,3rem);font-weight:400;letter-spacing:-.02em;line-height:1.12;max-width:20ch;margin-top:clamp(20px,4vh,44px);margin-left:auto}
+  .statement .cap em{font-family:var(--serif);font-style:italic}
+
+  /* Features — asymmetric rows */
+  .features{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:2px}
+  .feat{display:grid;grid-template-columns:90px 1fr 1fr;gap:clamp(20px,4vw,64px);align-items:start;
+    padding:clamp(34px,6vh,64px) 0;border-top:1px solid var(--line);transition:background .5s var(--e-expo)}
+  .feat:last-child{border-bottom:1px solid var(--line)}
+  .feat:hover{background:linear-gradient(90deg,rgba(201,242,76,.04),transparent 70%)}
+  .feat .idx{font-family:var(--serif);font-style:italic;font-size:26px;color:var(--accent)}
+  .feat h3{font-size:clamp(1.8rem,3.6vw,3.2rem);font-weight:500;letter-spacing:-.025em;line-height:1.02}
+  .feat p{color:var(--cream-60);font-size:clamp(15px,1.2vw,17px);line-height:1.65;align-self:center;max-width:44ch}
+  @media(max-width:820px){.feat{grid-template-columns:44px 1fr}.feat p{grid-column:1/-1}}
+
+  /* Pinned parallax statement */
+  .pin-wrap{height:200vh;position:relative}
+  .pin{position:sticky;top:0;height:100svh;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center}
+  .pin h2{font-size:clamp(2.6rem,9vw,9rem);font-weight:500;letter-spacing:-.035em;line-height:.94}
+  .pin h2 em{font-family:var(--serif);font-style:italic;color:var(--accent)}
+  .pin .ghost{position:absolute;font-size:clamp(10rem,44vw,46rem);font-weight:700;color:var(--cream);opacity:.03;letter-spacing:-.06em;white-space:nowrap;will-change:transform}
+
+  /* CTA */
+  .cta{text-align:center;padding:clamp(90px,20vh,220px) 20px}
+  .cta .kicker{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-60);margin-bottom:26px}
+  .cta h2{font-size:clamp(2.6rem,9vw,8rem);font-weight:500;letter-spacing:-.035em;line-height:.94;margin-bottom:clamp(34px,6vh,60px);text-wrap:balance}
+  .magnetic{display:inline-flex;align-items:center;gap:14px;background:var(--accent);color:var(--ink);
+    font-family:var(--font);font-size:17px;font-weight:600;padding:22px 42px;border-radius:100px;border:none;cursor:pointer;will-change:transform}
+  .magnetic .mlabel{will-change:transform}
+  .magnetic svg{width:18px;height:18px}
+  .magnetic:focus-visible{outline:3px solid var(--cream);outline-offset:4px}
+
+  footer{border-top:1px solid var(--line);padding:40px clamp(20px,4vw,56px);display:flex;justify-content:space-between;
+    align-items:center;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--cream-35)}
+
+  [data-reveal]{opacity:0}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+    [data-reveal]{opacity:1!important}
+    .line-mask>span{transform:none!important}
+    .cursor,.cursor-ring{display:none}
+  }
+</style>
+</head>
+<body>
+  <div class="cursor" aria-hidden="true"></div>
+  <div class="cursor-ring" aria-hidden="true"></div>
+
+  <nav>
+    <a class="wordmark" data-cursor href="#"><span class="dot"></span>FINPULSE</a>
+    <div class="links">
+      <a data-cursor href="#">Product</a>
+      <a data-cursor href="#">Network</a>
+      <a data-cursor href="#">Pricing</a>
+      <a data-cursor href="#">Docs</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="glow"></div>
+    <p class="eyebrow" data-reveal><span class="bar"></span>Real-time payments infrastructure</p>
+    <h1>
+      <span class="line-mask"><span>Money,</span></span>
+      <span class="line-mask"><span>in <em>real&#8202;time.</em></span></span>
+    </h1>
+    <div class="hero-foot">
+      <p data-reveal>Move value across 190 markets in under two seconds. One API for settlement that used to take days &mdash; now it has a pulse.</p>
+      <div class="scroll-cue" data-reveal>Scroll<div class="track"></div></div>
+    </div>
+  </header>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="row">
+      <span>$4.82M / minute</span><span>1.9s settlement</span><span>190 markets</span><span>99.98% uptime</span><span>0.06% failure</span>
+    </div>
+    <div class="row">
+      <span>$4.82M / minute</span><span>1.9s settlement</span><span>190 markets</span><span>99.98% uptime</span><span>0.06% failure</span>
+    </div>
+  </div>
+
+  <section class="block">
+    <div class="statement">
+      <div class="big-num" data-reveal>$4.82M</div>
+      <p class="cap" data-reveal>moves through FinPulse <em>every single minute</em> &mdash; cleared, settled, reconciled before you finish reading this.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="features">
+      <div class="feat" data-cursor>
+        <div class="idx" data-reveal>01</div>
+        <h3 data-reveal>Settlement that<br>keeps a heartbeat</h3>
+        <p data-reveal>Funds land in under 1.9 seconds, day or night. No batch windows, no weekend freeze &mdash; a ledger that never sleeps.</p>
+      </div>
+      <div class="feat" data-cursor>
+        <div class="idx" data-reveal>02</div>
+        <h3 data-reveal>Fraud scoring at<br>the speed of intent</h3>
+        <p data-reveal>Every transaction scored in-flight against 400+ signals, so the good ones fly and the bad ones never clear.</p>
+      </div>
+      <div class="feat" data-cursor>
+        <div class="idx" data-reveal>03</div>
+        <h3 data-reveal>One API, every<br>rail on earth</h3>
+        <p data-reveal>Cards, wires, ACH, wallets, and local rails in 190 markets behind a single, boringly reliable interface.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="pin-wrap">
+    <div class="pin">
+      <div class="ghost" aria-hidden="true">1.9s</div>
+      <h2>Settlement in<br><em>1.9 seconds.</em></h2>
+    </div>
+  </div>
+
+  <section class="cta">
+    <p class="kicker">Start moving</p>
+    <h2 data-reveal>Give your money<br>a pulse.</h2>
+    <button class="magnetic" data-cursor data-magnetic>
+      <span class="mlabel">Start building</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </section>
+
+  <footer>
+    <span>FinPulse &mdash; a UI UX / top-design demo</span>
+    <span>&copy; 2026 &middot; built for the pixels</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+  <script>
+  (function(){
+    var reduce = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    var hasGSAP = typeof gsap !== 'undefined';
+
+    /* ---- Custom cursor + magnetic ---- */
+    if(!reduce && window.matchMedia('(pointer:fine)').matches && hasGSAP){
+      var dot = document.querySelector('.cursor');
+      var ring = document.querySelector('.cursor-ring');
+      var xd = gsap.quickTo(dot,'x',{duration:.15,ease:'power3'});
+      var yd = gsap.quickTo(dot,'y',{duration:.15,ease:'power3'});
+      var xr = gsap.quickTo(ring,'x',{duration:.5,ease:'power3'});
+      var yr = gsap.quickTo(ring,'y',{duration:.5,ease:'power3'});
+      window.addEventListener('mousemove',function(e){xd(e.clientX);yd(e.clientY);xr(e.clientX);yr(e.clientY);});
+      document.querySelectorAll('[data-cursor]').forEach(function(el){
+        el.addEventListener('mouseenter',function(){document.body.classList.add('hovering');});
+        el.addEventListener('mouseleave',function(){document.body.classList.remove('hovering');});
+      });
+      document.querySelectorAll('[data-magnetic]').forEach(function(btn){
+        var label = btn.querySelector('.mlabel');
+        btn.addEventListener('mousemove',function(e){
+          var r = btn.getBoundingClientRect();
+          var mx = e.clientX - (r.left + r.width/2);
+          var my = e.clientY - (r.top + r.height/2);
+          gsap.to(btn,{x:mx*.4,y:my*.4,duration:.6,ease:'power3'});
+          if(label) gsap.to(label,{x:mx*.2,y:my*.2,duration:.6,ease:'power3'});
+        });
+        btn.addEventListener('mouseleave',function(){
+          gsap.to(btn,{x:0,y:0,duration:.7,ease:'elastic.out(1,0.4)'});
+          if(label) gsap.to(label,{x:0,y:0,duration:.7,ease:'elastic.out(1,0.4)'});
+        });
+      });
+    }
+
+    if(reduce || !hasGSAP){ return; }
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    /* ---- Lenis weighted smooth scroll, wired to ScrollTrigger ---- */
+    if(typeof Lenis !== 'undefined'){
+      var lenis = new Lenis({lerp:.09,wheelMultiplier:1});
+      lenis.on('scroll', ScrollTrigger.update);
+      gsap.ticker.add(function(t){ lenis.raf(t*1000); });
+      gsap.ticker.lagSmoothing(0);
+    }
+
+    /* ---- Page-load choreography: hero lines rise from their masks ---- */
+    var tl = gsap.timeline({defaults:{ease:'expo.out'}});
+    tl.set('.hero .glow',{opacity:0})
+      .to('.hero .glow',{opacity:1,duration:1.4},0)
+      .from('.line-mask > span',{yPercent:110,duration:1.15,stagger:.09},.15)
+      .from('.eyebrow',{opacity:0,y:20,duration:.9},'-=.7')
+      .from('.hero-foot > *',{opacity:0,y:24,duration:.9,stagger:.12},'-=.6');
+
+    /* ---- Scroll-triggered reveals ---- */
+    gsap.utils.toArray('[data-reveal]').forEach(function(el){
+      gsap.to(el,{opacity:1,y:0,duration:1,ease:'expo.out',
+        scrollTrigger:{trigger:el,start:'top 88%'}});
+      gsap.from(el,{y:36,duration:1,ease:'expo.out',
+        scrollTrigger:{trigger:el,start:'top 88%'}});
+    });
+
+    /* ---- Pinned statement: ghost word drifts on scroll ---- */
+    gsap.to('.pin .ghost',{xPercent:-18,ease:'none',
+      scrollTrigger:{trigger:'.pin-wrap',start:'top top',end:'bottom bottom',scrub:.6}});
+    gsap.from('.pin h2',{scale:.9,opacity:0,ease:'expo.out',
+      scrollTrigger:{trigger:'.pin-wrap',start:'top 60%'}});
+
+    ScrollTrigger.refresh();
+  })();
+  </script>
+</body>
+</html>

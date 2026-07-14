@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FinPulse — Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Same invented palette as the landing page */
+    --ink:#0b0b0c;
+    --ink-soft:#141416;
+    --ink-card:#161618;
+    --cream:#f3efe6;
+    --cream-60:rgba(243,239,230,.60);
+    --cream-38:rgba(243,239,230,.38);
+    --accent:#c9f24c;            /* voltage lime */
+    --danger:#ff5c46;            /* warm red, tuned to the palette */
+    --line:rgba(243,239,230,.12);
+    --line-soft:rgba(243,239,230,.07);
+
+    --font:'Space Grotesk',sans-serif;
+    --serif:'Instrument Serif',serif;
+    --e-expo:cubic-bezier(0.16,1,0.3,1);
+
+    /* dashboard-dense spacing */
+    --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px;
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:var(--ink);color:var(--cream);font-family:var(--font);font-weight:300;-webkit-font-smoothing:antialiased}
+  body{padding:clamp(16px,2.5vw,28px);line-height:1.45}
+  ::selection{background:var(--accent);color:var(--ink)}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+  /* film-grain atmosphere, matched to landing */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;opacity:.045;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  /* custom cursor */
+  .cursor,.cursor-ring{position:fixed;top:0;left:0;z-index:9999;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%)}
+  .cursor{width:6px;height:6px;background:var(--accent)}
+  .cursor-ring{width:34px;height:34px;border:1px solid var(--cream-38);transition:width .3s var(--e-expo),height .3s var(--e-expo),border-color .3s,background .3s}
+  body.hovering .cursor-ring{width:56px;height:56px;border-color:var(--accent);background:rgba(201,242,76,.07)}
+  body.hovering .cursor{opacity:0}
+  @media (pointer:coarse){.cursor,.cursor-ring{display:none}}
+
+  .shell{max-width:1240px;margin:0 auto}
+
+  /* top bar — echoes the landing nav */
+  header.bar{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);margin-bottom:var(--s6);flex-wrap:wrap}
+  .wordmark{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.02em;font-size:18px}
+  .wordmark .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+  .wordmark .sub{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--cream-60);font-size:17px;margin-left:4px}
+  .bar-actions{display:flex;align-items:center;gap:var(--s3)}
+  .btn{font-family:var(--font);font-size:13px;font-weight:500;letter-spacing:.01em;border:1px solid var(--line);
+    background:transparent;color:var(--cream);padding:9px 16px;border-radius:100px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:border-color .3s,background .3s,color .3s}
+  .btn:hover{border-color:var(--cream-38)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:600;will-change:transform}
+  .btn.primary .mlabel{will-change:transform;display:inline-flex;align-items:center;gap:8px}
+  .btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s4)}
+  .card{background:var(--ink-card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s6);
+    position:relative;overflow:hidden;transition:border-color .4s var(--e-expo),transform .4s var(--e-expo)}
+  .card:hover{border-color:var(--cream-38)}
+
+  /* KPI */
+  .kpi .label{font-size:12px;letter-spacing:.11em;text-transform:uppercase;color:var(--cream-60)}
+  .kpi .value{font-size:clamp(30px,3.4vw,42px);font-weight:500;letter-spacing:-.03em;margin-top:var(--s3);line-height:1}
+  .delta{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;margin-top:var(--s3);
+    padding:3px 9px;border-radius:100px}
+  .delta.up{color:var(--accent);background:rgba(201,242,76,.10)}
+  .delta.down{color:var(--danger);background:rgba(255,92,70,.10)}
+  .kpi::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--accent);transition:width .5s var(--e-expo)}
+  .card.kpi:hover::after{width:100%}
+
+  .span2{grid-column:span 2}
+  .chart-card{grid-column:span 2;grid-row:span 2}
+
+  .card h3{font-size:14px;font-weight:500;letter-spacing:.01em;display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s5)}
+  .tag{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--accent);display:inline-flex;align-items:center;gap:7px}
+  .tag .live{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+  .chip{font-size:11px;letter-spacing:.08em;color:var(--cream-60);border:1px solid var(--line);padding:3px 9px;border-radius:100px}
+
+  .chart-wrap{width:100%;height:230px;margin-top:auto}
+  svg .grid-l{stroke:var(--line-soft);stroke-width:1}
+  svg .area{fill:url(#g)}
+  svg .line{fill:none;stroke:var(--accent);stroke-width:2.5}
+  svg .dot{fill:var(--accent);stroke:var(--ink);stroke-width:3}
+  .axis{font-size:10px;fill:var(--cream-38)}
+
+  /* channel bars */
+  .bars{display:flex;align-items:flex-end;gap:9px;height:104px;margin-top:var(--s4)}
+  .bars .b{flex:1;background:var(--line);border-radius:5px 5px 0 0;transition:background .4s var(--e-expo)}
+  .card:hover .bars .b{background:rgba(243,239,230,.22)}
+  .bars .b.peak{background:var(--accent)}
+  .card:hover .bars .b.peak{background:var(--accent)}
+
+  /* metric list */
+  .mrow{display:flex;align-items:center;justify-content:space-between;padding:var(--s3) 0;border-bottom:1px solid var(--line-soft)}
+  .mrow:last-child{border-bottom:none}
+  .mrow .k{font-size:13px;color:var(--cream-60)}
+  .mrow .v{font-size:16px;font-weight:500}
+
+  /* table */
+  .table-card{grid-column:span 4;padding:0}
+  .table-head{padding:var(--s5) var(--s6);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--cream-38);font-weight:400;
+    padding:var(--s3) var(--s6)}
+  td{padding:var(--s4) var(--s6);border-top:1px solid var(--line-soft)}
+  tbody tr{transition:background .25s var(--e-expo)}
+  tbody tr:hover{background:rgba(201,242,76,.045)}
+  .amt{font-weight:500;font-variant-numeric:tabular-nums}
+  .st{font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:7px}
+  .st::before{content:"";width:7px;height:7px;border-radius:50%}
+  .st.ok{color:var(--accent)} .st.ok::before{background:var(--accent)}
+  .st.pend{color:var(--cream-60)} .st.pend::before{background:var(--cream-60)}
+  .st.fail{color:var(--danger)} .st.fail::before{background:var(--danger)}
+
+  .foot{margin-top:var(--s6);font-size:12px;color:var(--cream-38);text-align:center}
+  .foot em{font-family:var(--serif);font-style:italic}
+
+  .card,.table-card{opacity:0;transform:translateY(16px)}
+
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.chart-card,.span2,.table-card{grid-column:span 2}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.card,.table-card{opacity:1!important;transform:none!important}.cursor,.cursor-ring{display:none}}
+</style>
+</head>
+<body>
+  <div class="cursor" aria-hidden="true"></div>
+  <div class="cursor-ring" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="bar">
+      <div class="wordmark" data-cursor><span class="dot"></span>FINPULSE<span class="sub">console</span></div>
+      <div class="bar-actions">
+        <button class="btn" data-cursor>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>Filters
+        </button>
+        <button class="btn primary" data-cursor data-magnetic>
+          <span class="mlabel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New report</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- KPI row -->
+      <div class="card kpi" data-cursor><div class="label">Total volume</div><div class="value num">$4.82M</div><div class="delta up">▲ 12.4%</div></div>
+      <div class="card kpi" data-cursor><div class="label">Active accounts</div><div class="value num">28,914</div><div class="delta up">▲ 3.1%</div></div>
+      <div class="card kpi" data-cursor><div class="label">Avg. settlement</div><div class="value num">1.9s</div><div class="delta down">▼ 0.4s</div></div>
+      <div class="card kpi" data-cursor><div class="label">Failed txns</div><div class="value num">0.06%</div><div class="delta up">▲ 0.01%</div></div>
+
+      <!-- Big chart -->
+      <div class="card chart-card" data-cursor>
+        <h3>Transaction volume <span class="tag"><span class="live"></span>live · 24h</span></h3>
+        <div class="chart-wrap">
+          <svg viewBox="0 0 560 230" preserveAspectRatio="none" width="100%" height="230" role="img" aria-label="Transaction volume over 24 hours, trending upward">
+            <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#c9f24c" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#c9f24c" stop-opacity="0"/>
+            </linearGradient></defs>
+            <line class="grid-l" x1="0" y1="55" x2="560" y2="55"/>
+            <line class="grid-l" x1="0" y1="120" x2="560" y2="120"/>
+            <line class="grid-l" x1="0" y1="185" x2="560" y2="185"/>
+            <path class="area" d="M0,185 L70,163 L140,171 L210,128 L280,142 L350,92 L420,103 L490,58 L560,42 L560,230 L0,230 Z"/>
+            <path class="line" d="M0,185 L70,163 L140,171 L210,128 L280,142 L350,92 L420,103 L490,58 L560,42"/>
+            <circle class="dot" cx="560" cy="42" r="5"/>
+            <text class="axis" x="4" y="216">00:00</text>
+            <text class="axis" x="250" y="216">12:00</text>
+            <text class="axis" x="512" y="216">24:00</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Channel bars -->
+      <div class="card span2" data-cursor>
+        <h3>Volume by channel <span class="chip">7D</span></h3>
+        <div class="bars" aria-hidden="true">
+          <div class="b" style="height:40%"></div><div class="b" style="height:62%"></div>
+          <div class="b" style="height:48%"></div><div class="b" style="height:75%"></div>
+          <div class="b" style="height:58%"></div><div class="b" style="height:82%"></div>
+          <div class="b peak" style="height:96%"></div>
+        </div>
+      </div>
+
+      <!-- Indicators list -->
+      <div class="card span2" data-cursor>
+        <h3>Key indicators <span class="chip">7D</span></h3>
+        <div class="mrow"><span class="k">Fraud score</span><span class="v num">17<span style="color:var(--cream-38)">/100</span></span></div>
+        <div class="mrow"><span class="k">Approval rate</span><span class="v num">98.7%</span></div>
+        <div class="mrow"><span class="k">Chargebacks</span><span class="v num">0.11%</span></div>
+        <div class="mrow"><span class="k">Peak TPS</span><span class="v num">3,410</span></div>
+      </div>
+
+      <!-- Table -->
+      <div class="card table-card" data-cursor>
+        <div class="table-head"><h3 style="margin:0">Recent transactions</h3><span class="tag"><span class="live"></span>auto-refresh 5s</span></div>
+        <table>
+          <thead><tr><th>ID</th><th>Account</th><th>Amount</th><th>Channel</th><th>Region</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td class="num">#TX-90412</td><td>Meridian Capital</td><td class="amt">$128,400.00</td><td>Wire</td><td>US-East</td><td><span class="st ok">Settled</span></td></tr>
+            <tr><td class="num">#TX-90411</td><td>Orbit Retail Inc.</td><td class="amt">$4,215.80</td><td>Card</td><td>EU-West</td><td><span class="st ok">Settled</span></td></tr>
+            <tr><td class="num">#TX-90410</td><td>Nordic Freight AB</td><td class="amt">$52,900.00</td><td>ACH</td><td>EU-North</td><td><span class="st pend">Pending</span></td></tr>
+            <tr><td class="num">#TX-90409</td><td>Lumen Health</td><td class="amt">$9,730.25</td><td>Card</td><td>US-West</td><td><span class="st fail">Declined</span></td></tr>
+            <tr><td class="num">#TX-90408</td><td>Cedar &amp; Co.</td><td class="amt">$1,088.00</td><td>Wallet</td><td>APAC</td><td><span class="st ok">Settled</span></td></tr>
+            <tr><td class="num">#TX-90407</td><td>Halcyon Media</td><td class="amt">$22,540.00</td><td>Wire</td><td>US-East</td><td><span class="st ok">Settled</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="foot">FinPulse Console &mdash; <em>same palette, type & motion as the landing page.</em></p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script>
+  (function(){
+    var reduce = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if(typeof gsap==='undefined'){document.querySelectorAll('.card,.table-card').forEach(function(c){c.style.opacity=1;c.style.transform='none';});return;}
+
+    /* custom cursor + magnetic — same as landing */
+    if(!reduce && window.matchMedia('(pointer:fine)').matches){
+      var dot=document.querySelector('.cursor'),ring=document.querySelector('.cursor-ring');
+      var xd=gsap.quickTo(dot,'x',{duration:.15,ease:'power3'}),yd=gsap.quickTo(dot,'y',{duration:.15,ease:'power3'});
+      var xr=gsap.quickTo(ring,'x',{duration:.5,ease:'power3'}),yr=gsap.quickTo(ring,'y',{duration:.5,ease:'power3'});
+      window.addEventListener('mousemove',function(e){xd(e.clientX);yd(e.clientY);xr(e.clientX);yr(e.clientY);});
+      document.querySelectorAll('[data-cursor]').forEach(function(el){
+        el.addEventListener('mouseenter',function(){document.body.classList.add('hovering');});
+        el.addEventListener('mouseleave',function(){document.body.classList.remove('hovering');});
+      });
+      document.querySelectorAll('[data-magnetic]').forEach(function(btn){
+        var label=btn.querySelector('.mlabel');
+        btn.addEventListener('mousemove',function(e){
+          var r=btn.getBoundingClientRect(),mx=e.clientX-(r.left+r.width/2),my=e.clientY-(r.top+r.height/2);
+          gsap.to(btn,{x:mx*.4,y:my*.4,duration:.6,ease:'power3'});
+          if(label)gsap.to(label,{x:mx*.25,y:my*.25,duration:.6,ease:'power3'});
+        });
+        btn.addEventListener('mouseleave',function(){
+          gsap.to(btn,{x:0,y:0,duration:.7,ease:'elastic.out(1,0.4)'});
+          if(label)gsap.to(label,{x:0,y:0,duration:.7,ease:'elastic.out(1,0.4)'});
+        });
+      });
+    }
+
+    if(reduce){document.querySelectorAll('.card,.table-card').forEach(function(c){c.style.opacity=1;c.style.transform='none';});return;}
+
+    /* staggered load choreography — echoes the landing reveal */
+    gsap.to('.card, .table-card',{opacity:1,y:0,duration:1,ease:'expo.out',stagger:.07,delay:.1});
+  })();
+  </script>
+</body>
+</html>
